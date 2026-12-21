@@ -1,67 +1,134 @@
-name: CD Staging (Dry-Run & Artifact Build)
+name: CD AWS ECS Deploy
 
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
   workflow_dispatch:
     inputs:
       target_env:
-        description: "Target simulated environment"
+        description: "Target AWS ECS environment"
         required: true
-        default: "staging"
+        default: "production"
         type: choice
         options:
           - staging
-          - production-dry-run
+          - production
 
 permissions:
+  id-token: write # Required for AWS OIDC federation (no static access keys)
   contents: read
 
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  ECS_CLUSTER: ${{ vars.ECS_CLUSTER || 'fincore-cluster' }}
+
 jobs:
-  build-artifacts:
-    name: Build & Tag Versioned Artifacts
+  build-and-deploy:
+    name: Build, Migrate & Deploy to AWS ECS
     runs-on: ubuntu-latest
-    environment: staging
+    environment: ${{ github.event.inputs.target_env || 'production' }}
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set release metadata
+      - name: Check AWS OIDC configuration
+        id: check_aws
+        run: |
+          if [ -z "${AWS_DEPLOY_ROLE_ARN:-}" ]; then
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::AWS_DEPLOY_ROLE_ARN is not configured yet. Skipping live ECR/ECS deploy."
+          else
+            echo "configured=true" >> "${GITHUB_OUTPUT}"
+          fi
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+
+      - name: Set image tag
         id: meta
-        run: |
-          SHORT_SHA="${GITHUB_SHA::8}"
-          echo "tag=fincore-${SHORT_SHA}" >> "${GITHUB_OUTPUT}"
-          echo "env_name=${{ github.event.inputs.target_env || 'staging' }}" >> "${GITHUB_OUTPUT}"
+        run: echo "tag=fincore-${GITHUB_SHA::8}" >> "${GITHUB_OUTPUT}"
 
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build images (dry-run, no live registry push)
-        run: |
-          echo "Dry-run artifact build for tag=${{ steps.meta.outputs.tag }} env=${{ steps.meta.outputs.env_name }}"
-          for svc in web api analytics; do
-            if [ -f "apps/${svc}/Dockerfile" ]; then
-              docker build -t "ghcr.io/fincore/${svc}:${{ steps.meta.outputs.tag }}" "apps/${svc}"
-            else
-              echo "Skipping apps/${svc} (Dockerfile not on this branch yet)."
-            fi
-          done
-
-      - name: Write deployment manifest summary
-        run: |
-          cat <<EOF > release-manifest.json
-          {
-            "tag": "${{ steps.meta.outputs.tag }}",
-            "commit": "${GITHUB_SHA}",
-            "environment": "${{ steps.meta.outputs.env_name }}",
-            "deployed": false,
-            "mode": "dry-run"
-          }
-          EOF
-
-      - name: Upload release manifest artifact
-        uses: actions/upload-artifact@v4
+      - name: Configure AWS credentials (OIDC)
+        if: steps.check_aws.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          name: release-manifest-${{ steps.meta.outputs.tag }}
-          path: release-manifest.json
-          retention-days: 14
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
 
+      - name: Login to Amazon ECR
+        if: steps.check_aws.outputs.configured == 'true'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & push images to ECR
+        if: steps.check_aws.outputs.configured == 'true'
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          API_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          docker build -t "${REGISTRY}/fincore-api:${TAG}" apps/api
+          docker push "${REGISTRY}/fincore-api:${TAG}"
+
+          docker build -t "${REGISTRY}/fincore-analytics:${TAG}" apps/analytics
+          docker push "${REGISTRY}/fincore-analytics:${TAG}"
+
+          docker build \
+            --build-arg "NEXT_PUBLIC_API_BASE_URL=${API_URL}" \
+            --build-arg "NEXT_PUBLIC_SIMULATED_MODE=true" \
+            -t "${REGISTRY}/fincore-web:${TAG}" \
+            apps/web
+          docker push "${REGISTRY}/fincore-web:${TAG}"
+
+      - name: Run database migration one-off ECS task
+        if: steps.check_aws.outputs.configured == 'true'
+        env:
+          SUBNETS: ${{ vars.ECS_SUBNETS }}
+          SG: ${{ vars.ECS_SECURITY_GROUP }}
+        run: |
+          set -euo pipefail
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "${ECS_CLUSTER}" \
+            --launch-type FARGATE \
+            --task-definition fincore-migrate \
+            --network-configuration "awsvpcConfiguration={subnets=[${SUBNETS}],securityGroups=[${SG}],assignPublicIp=DISABLED}" \
+            --query "tasks[0].taskArn" \
+            --output text)
+          echo "Waiting for migration task: ${TASK_ARN}"
+          aws ecs wait tasks-stopped --cluster "${ECS_CLUSTER}" --tasks "${TASK_ARN}"
+          EXIT_CODE=$(aws ecs describe-tasks \
+            --cluster "${ECS_CLUSTER}" \
+            --tasks "${TASK_ARN}" \
+            --query "tasks[0].containers[0].exitCode" \
+            --output text)
+          if [ "${EXIT_CODE}" != "0" ]; then
+            echo "::error::Database migration task failed with exit code ${EXIT_CODE}."
+            exit 1
+          fi
+
+      - name: Deploy ECS services
+        if: steps.check_aws.outputs.configured == 'true'
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for svc in analytics api web; do
+            IMAGE="${REGISTRY}/fincore-${svc}:${TAG}"
+            CURRENT_DEF=$(aws ecs describe-task-definition --task-definition "fincore-${svc}" --query taskDefinition)
+            NEW_DEF=$(echo "${CURRENT_DEF}" | jq --arg IMAGE "${IMAGE}" '
+              .containerDefinitions[0].image = $IMAGE
+              | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+            ')
+            echo "${NEW_DEF}" > "task-${svc}.json"
+            NEW_ARN=$(aws ecs register-task-definition --cli-input-json "file://task-${svc}.json" --query "taskDefinition.taskDefinitionArn" --output text)
+            aws ecs update-service --cluster "${ECS_CLUSTER}" --service "fincore-${svc}" --task-definition "${NEW_ARN}" --force-new-deployment
+          done
+          aws ecs wait services-stable --cluster "${ECS_CLUSTER}" --services fincore-analytics fincore-api fincore-web
+
+      - name: Post-deploy smoke test
+        if: steps.check_aws.outputs.configured == 'true' && vars.PUBLIC_DOMAIN != ''
+        run: |
+          set -euo pipefail
+          curl -fsS "https://${{ vars.PUBLIC_DOMAIN }}/health"
+          curl -fsS "https://${{ vars.PUBLIC_DOMAIN }}/ready"

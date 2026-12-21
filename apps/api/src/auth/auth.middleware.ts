@@ -129,42 +129,75 @@ export function requireRecentReauth(maxAgeSeconds = 300) {
   };
 }
 
+import type { Redis } from "ioredis";
+import { checkRedisRateLimit } from "../cache/redis.js";
+
 /**
- * Sliding-window in-memory rate limiter for auth & AI endpoints.
+ * Sliding-window in-memory rate limiter (or Redis-backed when `redis` is passed)
+ * for auth & AI endpoints.
  */
 export function createRateLimiter(options: {
   windowMs: number;
   maxRequests: number;
   keyPrefix: string;
+  redis?: Redis | null;
 }) {
   const buckets = new Map<string, number[]>();
 
   return (req: Request, res: Response, next: NextFunction): void => {
     const actorId = (res.locals.auth as AuthActor | undefined)?.userId;
-    const key = `${options.keyPrefix}:${actorId ?? req.ip ?? "anon"}`;
-    const now = Date.now();
-    const cutoff = now - options.windowMs;
-    const hits = (buckets.get(key) ?? []).filter((ts) => ts > cutoff);
+    const key = `rl:${options.keyPrefix}:${actorId ?? req.ip ?? "anon"}`;
 
-    if (hits.length >= options.maxRequests) {
-      const retryAfterSec = Math.max(
-        1,
-        Math.ceil((hits[0] + options.windowMs - now) / 1000)
-      );
-      res.setHeader("Retry-After", String(retryAfterSec));
-      res.status(429).json({
-        error: {
-          code: "RATE_LIMITED",
-          message: "Too many requests. Please wait before retrying.",
-          correlationId: String(res.locals.correlationId ?? ""),
-        },
-      });
+    if (options.redis) {
+      checkRedisRateLimit(options.redis, key, options.windowMs, options.maxRequests)
+        .then((result) => {
+          if (!result.allowed) {
+            res.setHeader("Retry-After", String(result.retryAfterSec));
+            res.status(429).json({
+              error: {
+                code: "RATE_LIMITED",
+                message: "Too many requests. Please wait before retrying.",
+                correlationId: String(res.locals.correlationId ?? ""),
+              },
+            });
+            return;
+          }
+          next();
+        })
+        .catch(() => {
+          // Graceful fallback to in-memory limiter if Redis blips
+          applyInMemory();
+        });
       return;
     }
 
-    hits.push(now);
-    buckets.set(key, hits);
-    next();
+    applyInMemory();
+
+    function applyInMemory(): void {
+      const now = Date.now();
+      const cutoff = now - options.windowMs;
+      const hits = (buckets.get(key) ?? []).filter((ts) => ts > cutoff);
+
+      if (hits.length >= options.maxRequests) {
+        const retryAfterSec = Math.max(
+          1,
+          Math.ceil((hits[0] + options.windowMs - now) / 1000)
+        );
+        res.setHeader("Retry-After", String(retryAfterSec));
+        res.status(429).json({
+          error: {
+            code: "RATE_LIMITED",
+            message: "Too many requests. Please wait before retrying.",
+            correlationId: String(res.locals.correlationId ?? ""),
+          },
+        });
+        return;
+      }
+
+      hits.push(now);
+      buckets.set(key, hits);
+      next();
+    }
   };
 }
 

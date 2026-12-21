@@ -1,6 +1,7 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import cors from "cors";
 import express, { Router, type NextFunction, type Request, type Response } from "express";
+import type { Redis } from "ioredis";
 import type pg from "pg";
 import { TransferReviewWorkflowOrchestrator } from "./agent/transfer-workflow.js";
 import { createAgentWorkflowRouter } from "./agent/workflow.routes.js";
@@ -15,6 +16,7 @@ import { AiApprovalQueue } from "./ai-security/human-approval.js";
 import { ImmutableAuditLog } from "./auth/audit.js";
 import { createAuthRouter } from "./auth/auth.routes.js";
 import { AuthStore } from "./auth/auth.store.js";
+import { isRedisReachable } from "./cache/redis.js";
 import { loadConfig, type AppConfig } from "./config/env.js";
 import { isDatabaseReachable } from "./db/pool.js";
 import { createIntegrationsRouter } from "./integrations/integrations.routes.js";
@@ -51,6 +53,7 @@ export interface CreateAppOptions {
   // Assessment 02 — Financial REST APIs & AI orchestration
   config?: AppConfig;
   pool?: pg.Pool;
+  redis?: Redis | null;
   repository?: FinCoreRepository;
   llmProvider?: LlmProvider;
 
@@ -171,14 +174,19 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.get("/ready", async (_req: Request, res: Response) => {
     const dbConfigured = Boolean(options.pool);
-    const dbOk = options.pool ? await isDatabaseReachable(options.pool) : true;
-    const status = dbOk ? 200 : 503;
+    const redisConfigured = Boolean(options.redis);
+    const [dbOk, redisOk] = await Promise.all([
+      options.pool ? isDatabaseReachable(options.pool) : Promise.resolve(true),
+      options.redis ? isRedisReachable(options.redis) : Promise.resolve(true),
+    ]);
+    const allOk = dbOk && redisOk;
 
-    res.status(status).json({
-      status: dbOk ? "ready" : "not_ready",
+    res.status(allOk ? 200 : 503).json({
+      status: allOk ? "ready" : "not_ready",
       service: "fincore-api",
       checks: {
         database: dbConfigured ? (dbOk ? "ok" : "unreachable") : "not_configured",
+        redis: redisConfigured ? (redisOk ? "ok" : "unreachable") : "not_configured",
       },
       timestamp: new Date().toISOString(),
     });

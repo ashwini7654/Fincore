@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
+import { createRedisClient } from "./cache/redis.js";
 import { loadConfig } from "./config/env.js";
 import { createPool } from "./db/pool.js";
 import { log } from "./lib/logger.js";
@@ -7,14 +8,16 @@ import { PostgresFinCoreRepository } from "./repositories/postgres.repository.js
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
+const redis = createRedisClient(config.redisUrl);
 const repository = new PostgresFinCoreRepository(pool);
-const app = createApp({ config, pool, repository });
+const app = createApp({ config, pool, redis, repository });
 
 const server = app.listen(config.port, () => {
   log("info", `FinCore API listening on http://localhost:${config.port}`, {
     env: config.appEnv,
     aiEnabled: config.ai.enabled,
     aiProvider: config.ai.provider,
+    redisEnabled: Boolean(redis),
   });
 });
 
@@ -39,6 +42,14 @@ function shutdown(signal: string) {
       log("error", "Error closing database pool during shutdown", {
         errorMessage: poolErr instanceof Error ? poolErr.message : String(poolErr),
       });
+    }
+
+    if (redis) {
+      try {
+        await redis.quit();
+      } catch {
+        redis.disconnect();
+      }
     }
 
     clearTimeout(forceTimer);
