@@ -2,14 +2,13 @@
   "family": "fincore-analytics",
   "networkMode": "awsvpc",
   "requiresCompatibilities": ["FARGATE"],
-  "cpu": "512",
-  "memory": "1024",
-  "executionRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/fincore-ecs-execution-role",
-  "taskRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/fincore-analytics-task-role",
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::517037063296:role/fincore-ecs-execution-role",
   "containerDefinitions": [
     {
       "name": "analytics",
-      "image": "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/fincore-analytics:IMAGE_TAG",
+      "image": "517037063296.dkr.ecr.ap-south-1.amazonaws.com/fincore-analytics:latest",
       "essential": true,
       "portMappings": [
         {
@@ -33,12 +32,11 @@
         "retries": 3,
         "startPeriod": 20
       },
-      "readonlyRootFilesystem": true,
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
           "awslogs-group": "/ecs/fincore-analytics",
-          "awslogs-region": "<AWS_REGION>",
+          "awslogs-region": "ap-south-1",
           "awslogs-stream-prefix": "ecs"
         }
       }
