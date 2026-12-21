@@ -112,6 +112,6 @@ uvicorn app.main:app --reload --port 8000
 - [ ] Assessment 11 — Secure financial CI/CD
 - [ ] Assessment 12 — Ledger and payment testing
 - [ ] Assessment 13 — Financial API contracts
-- [ ] Assessment 14 — Secure deployment and recovery
+- [x] Assessment 14 — Secure deployment and recovery (`docs/assessments/assessment-14.md`)
 - [ ] Assessment 15 — Financial incident simulation
 
