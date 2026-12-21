@@ -1,0 +1,50 @@
+groups:
+  - name: fincore-core-alerts
+    rules:
+      - alert: HighApiErrorRate
+        expr: sum(rate(fincore_http_errors_total[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High API 5xx error rate detected"
+          description: "Core API 5xx rate exceeded threshold for 5 minutes."
+
+      - alert: TransferFailureSpike
+        expr: sum(rate(fincore_transfers_total{outcome="failed"}[5m])) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated transfer failure rate"
+          description: "Investigate provider latency or ledger lock contention."
+
+  - name: fincore-ai-alerts
+    rules:
+      - alert: LlmFallbackSurge
+        expr: sum(rate(fincore_ai_fallbacks_total[5m])) > 0.1
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI fallback surge detected"
+          description: "Hosted LLM provider is degraded; mock fallback active."
+
+      - alert: PromptInjectionBlockSpike
+        expr: sum(rate(fincore_ai_prompt_blocks_total[5m])) > 0.2
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spike in blocked prompt-injection attempts"
+          description: "Review correlation IDs in immutable audit logs."
+
+      - alert: AiTokenBudgetHigh
+        expr: fincore_ai_tokens_total > 400000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI token usage approaching daily budget (80%)"
+          description: "Verify usage trends or toggle AI_ENABLED=false kill-switch if runaway."
+
