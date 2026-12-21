@@ -1,18 +1,26 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
+import { loadConfig } from "./config/env.js";
+import { log } from "./lib/logger.js";
 
-const port = Number(process.env.API_PORT || process.env.PORT || 4000);
-const app = createApp();
+const config = loadConfig();
+const app = createApp({ config });
 
-const server = app.listen(port, () => {
-  console.log(`[fincore-api] Listening on http://localhost:${port}`);
+const server = app.listen(config.port, () => {
+  log("info", `FinCore API listening on http://localhost:${config.port}`, {
+    env: config.appEnv,
+    aiEnabled: config.ai.enabled,
+    aiProvider: config.ai.provider,
+  });
 });
 
 function shutdown(signal: string) {
-  console.log(`[fincore-api] Received ${signal}, shutting down gracefully...`);
+  log("info", `Received ${signal}, shutting down gracefully...`);
   server.close((err) => {
     if (err) {
-      console.error("[fincore-api] Error during shutdown:", err.message);
+      log("error", "Error during graceful shutdown", {
+        errorMessage: err.message,
+      });
       process.exit(1);
     }
     process.exit(0);
@@ -21,4 +29,3 @@ function shutdown(signal: string) {
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
-
