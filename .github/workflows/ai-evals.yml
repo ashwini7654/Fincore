@@ -41,8 +41,10 @@ jobs:
       - name: Run deterministic AI evaluation suite & quality gate
         run: python scripts/run_ai_evals.py --strict --out-dir reports
 
-      - name: Run eval runner unit tests
-        run: python -m unittest discover -s scripts/tests -v
+      - name: Run eval and registry unit tests
+        run: |
+          python -m unittest discover -s ai/tests -v
+          python -m unittest discover -s scripts/tests -v
 
       - name: Upload AI eval report artifact
         if: always()
