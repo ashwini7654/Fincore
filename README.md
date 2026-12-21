@@ -108,7 +108,7 @@ uvicorn app.main:app --reload --port 8000
 - [ ] Assessment 07 — Transfer consistency engine
 - [ ] Assessment 08 — Payment and notification integrations
 - [ ] Assessment 09 — Containerized financial stack
-- [ ] Assessment 10 — Git and change governance
+- [x] Assessment 10 — Git and change governance (`docs/assessments/assessment-10.md`)
 - [ ] Assessment 11 — Secure financial CI/CD
 - [ ] Assessment 12 — Ledger and payment testing
 - [ ] Assessment 13 — Financial API contracts

@@ -1,0 +1,15 @@
+{
+  "id": "fincore.dispute-triage",
+  "version": "1.0.0",
+  "owner": "fincore-operations",
+  "purpose": "Structures a dispute review checklist from synthetic dispute and payment records (decision support only).",
+  "allowed_tools": ["get_payment_status", "draft_dispute_note"],
+  "output_schema_ref": "schemas/output-v1.schema.json",
+  "status": "active",
+  "max_tokens": 450,
+  "system_instruction": "Provide structured dispute triage notes grounded ONLY in supplied synthetic records. Clearly distinguish generated guidance from verified ledger facts.",
+  "changelog": [
+    "1.0.0: Initial reviewed prompt template for dispute triage."
+  ]
+}
+
