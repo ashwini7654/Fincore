@@ -105,7 +105,7 @@ uvicorn app.main:app --reload --port 8000
 - [ ] Assessment 04 — Financial identity and authorization
 - [ ] Assessment 05 — Python financial calculations
 - [ ] Assessment 06 — FastAPI risk analytics
-- [ ] Assessment 07 — Transfer consistency engine
+- [x] Assessment 07 — Transfer consistency engine (`docs/assessments/assessment-07.md`)
 - [ ] Assessment 08 — Payment and notification integrations
 - [ ] Assessment 09 — Containerized financial stack
 - [ ] Assessment 10 — Git and change governance
