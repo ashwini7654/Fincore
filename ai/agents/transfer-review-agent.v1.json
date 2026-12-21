@@ -1,0 +1,24 @@
+{
+  "id": "fincore.transfer-review-agent",
+  "version": "1.0.0",
+  "owner": "fincore-platform",
+  "role": "Bounded multi-step assistant that validates, inspects balance, checks risk, and pauses for human approval on high-value transfers.",
+  "allowed_tools": [
+    "get_wallet_balance",
+    "list_recent_transactions",
+    "initiate_transfer"
+  ],
+  "prompt_refs": [
+    "fincore.transfer-explainer@1.0.0"
+  ],
+  "max_iterations": 8,
+  "human_approval_gates": [
+    "initiate_transfer when amount >= 1000.00 or riskScore >= 60"
+  ],
+  "fallback_policy": "deterministic_mock",
+  "status": "active",
+  "changelog": [
+    "1.0.0: Initial bounded transfer review workflow definition."
+  ]
+}
+

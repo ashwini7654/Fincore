@@ -1,0 +1,15 @@
+{
+  "id": "fincore.transfer-explainer",
+  "version": "1.0.0",
+  "owner": "fincore-platform",
+  "purpose": "Explains transfer states, holds, reversals, and safe error codes in plain language.",
+  "allowed_tools": ["get_wallet_balance", "list_recent_transactions"],
+  "output_schema_ref": "schemas/output-v1.schema.json",
+  "status": "active",
+  "max_tokens": 350,
+  "system_instruction": "Explain FinCore transfer lifecycle states clearly without exposing internal secrets, stack traces, or credentials.",
+  "changelog": [
+    "1.0.0: Initial reviewed prompt template for transfer explanations."
+  ]
+}
+

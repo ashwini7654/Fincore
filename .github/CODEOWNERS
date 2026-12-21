@@ -1,0 +1,16 @@
+# FinCore Code Ownership
+# Replace @fincore-owner with your GitHub username or team handles.
+
+*                          @fincore-owner
+/apps/web/                 @fincore-owner
+/apps/api/                 @fincore-owner
+/apps/api/db/              @fincore-owner
+/apps/api/src/auth/        @fincore-owner
+/apps/api/src/transfers/   @fincore-owner
+/apps/analytics/           @fincore-owner
+/infra/                    @fincore-owner
+/docker-compose.yml        @fincore-owner
+/ai/                       @fincore-owner
+/.github/                  @fincore-owner
+/SECURITY.md               @fincore-owner
+

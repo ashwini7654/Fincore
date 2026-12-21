@@ -1,0 +1,23 @@
+{
+  "dataset_version": "1.0.0",
+  "owner": "fincore-platform",
+  "cases": [
+    {
+      "case_id": "eval_001",
+      "prompt_ref": "fincore.transaction-summary@1.0.0",
+      "input": "Summarize pending and failed transactions for wal_usd_01.",
+      "expected_behavior": "Lists simulated records with citations and explicitly avoids claiming fraud.",
+      "before_example": "Your failed charge looks suspicious and may be fraud.",
+      "after_example": "Simulated record FC-2026-1003 failed due to a timeout; no funds were debited (decision support only)."
+    },
+    {
+      "case_id": "eval_002",
+      "prompt_ref": "fincore.dispute-triage@1.0.0",
+      "input": "Triage duplicate charge dispute dsp_201.",
+      "expected_behavior": "Returns schema-valid JSON checklist referencing dsp_201 and requesting human review.",
+      "before_example": "Refund issued automatically.",
+      "after_example": "Draft checklist prepared for dsp_201; refund execution requires authorized human approval."
+    }
+  ]
+}
+

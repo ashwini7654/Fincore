@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FinCore AI Structured Output v1",
+  "type": "object",
+  "required": [
+    "summary",
+    "keyPoints",
+    "riskNote",
+    "recommendedNextAction",
+    "groundedRecordIds",
+    "disclaimer"
+  ],
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "keyPoints": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "type": "string" }
+    },
+    "riskNote": { "type": "string", "maxLength": 400 },
+    "recommendedNextAction": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "groundedRecordIds": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "disclaimer": { "type": "string", "minLength": 1, "maxLength": 300 }
+  },
+  "additionalProperties": false
+}
+

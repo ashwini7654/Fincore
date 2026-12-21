@@ -1,0 +1,15 @@
+{
+  "id": "fincore.transaction-summary",
+  "version": "1.0.0",
+  "owner": "fincore-platform",
+  "purpose": "Summarizes simulated wallet activity and highlights pending, failed, or reversed transactions.",
+  "allowed_tools": ["get_wallet_balance", "list_recent_transactions"],
+  "output_schema_ref": "schemas/output-v1.schema.json",
+  "status": "active",
+  "max_tokens": 400,
+  "system_instruction": "Summarize ONLY the supplied synthetic wallet and transaction context. Return strict JSON matching the output schema. Never fabricate balances or assert proof of fraud.",
+  "changelog": [
+    "1.0.0: Initial reviewed prompt template for simulated wallet summaries."
+  ]
+}
+

@@ -1,0 +1,24 @@
+{
+  "id": "fincore.dispute-triage-agent",
+  "version": "1.0.0",
+  "owner": "fincore-operations",
+  "role": "Drafts dispute checklists for operations analysts and routes consequential notifications/refunds to human approval.",
+  "allowed_tools": [
+    "get_payment_status",
+    "draft_dispute_note",
+    "send_notification_draft"
+  ],
+  "prompt_refs": [
+    "fincore.dispute-triage@1.0.0"
+  ],
+  "max_iterations": 6,
+  "human_approval_gates": [
+    "send_notification_draft (always requires explicit confirmation)"
+  ],
+  "fallback_policy": "deterministic_mock",
+  "status": "active",
+  "changelog": [
+    "1.0.0: Initial dispute triage agent definition."
+  ]
+}
+
