@@ -104,7 +104,7 @@ uvicorn app.main:app --reload --port 8000
 - [ ] Assessment 03 — Double-entry ledger database
 - [ ] Assessment 04 — Financial identity and authorization
 - [ ] Assessment 05 — Python financial calculations
-- [ ] Assessment 06 — FastAPI risk analytics
+- [x] Assessment 06 — FastAPI risk analytics (`docs/assessments/assessment-06.md`)
 - [ ] Assessment 07 — Transfer consistency engine
 - [ ] Assessment 08 — Payment and notification integrations
 - [ ] Assessment 09 — Containerized financial stack

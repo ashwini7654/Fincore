@@ -11,10 +11,20 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "fincore-analytics"
-    app_version: str = "0.1.0"
+    app_version: str = "0.6.0"
     app_env: str = "local"
     simulated_mode: bool = True
     analytics_cors_origins: str = "http://localhost:3000,http://localhost:4000"
+
+    # AI model & retrieval runtime limits
+    ai_enabled: bool = True
+    ai_provider: str = "mock"
+    ai_timeout_seconds: float = 2.0
+    ai_max_retries: int = 2
+    ai_retry_base_delay_seconds: float = 0.02
+    ai_max_concurrency: int = 8
+    ai_rate_limit_per_minute: int = 30
+    ai_fallback_enabled: bool = True
 
     @property
     def cors_origins(self) -> list[str]:
@@ -26,4 +36,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-
