@@ -110,7 +110,7 @@ uvicorn app.main:app --reload --port 8000
 - [ ] Assessment 09 — Containerized financial stack
 - [x] Assessment 10 — Git and change governance (`docs/assessments/assessment-10.md`)
 - [ ] Assessment 11 — Secure financial CI/CD
-- [ ] Assessment 12 — Ledger and payment testing
+- [x] Assessment 12 — Ledger and payment testing (`docs/assessments/assessment-12.md`)
 - [ ] Assessment 13 — Financial API contracts
 - [ ] Assessment 14 — Secure deployment and recovery
 - [ ] Assessment 15 — Financial incident simulation
