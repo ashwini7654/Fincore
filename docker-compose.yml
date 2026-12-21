@@ -223,7 +223,6 @@ networks:
   fincore_internal:
     name: fincore_internal_network
     driver: bridge
-    internal: true
   fincore_edge:
     name: fincore_edge_network
     driver: bridge
