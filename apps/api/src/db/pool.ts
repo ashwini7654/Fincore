@@ -10,10 +10,12 @@ dotenv.config();
 const { Pool } = pg;
 
 export function getDatabaseUrl(): string {
-  return (
-    process.env.DATABASE_URL ||
-    "postgresql://fincore:change_me_local_only@localhost:5432/fincore_db"
-  );
+  const url = process.env.DATABASE_URL?.trim();
+  if (url) return url;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_URL is required in production.");
+  }
+  return "postgresql://fincore:change_me_local_only@localhost:5432/fincore_db";
 }
 
 export function createPool(connectionString = getDatabaseUrl()): pg.Pool {

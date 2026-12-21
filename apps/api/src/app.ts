@@ -1,6 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import cors from "cors";
 import express, { Router, type NextFunction, type Request, type Response } from "express";
+import type pg from "pg";
 import { TransferReviewWorkflowOrchestrator } from "./agent/transfer-workflow.js";
 import { createAgentWorkflowRouter } from "./agent/workflow.routes.js";
 import { createAiRouter } from "./ai/ai.routes.js";
@@ -15,6 +16,7 @@ import { ImmutableAuditLog } from "./auth/audit.js";
 import { createAuthRouter } from "./auth/auth.routes.js";
 import { AuthStore } from "./auth/auth.store.js";
 import { loadConfig, type AppConfig } from "./config/env.js";
+import { isDatabaseReachable } from "./db/pool.js";
 import { createIntegrationsRouter } from "./integrations/integrations.routes.js";
 import {
   MockNotificationAdapter,
@@ -48,6 +50,7 @@ import { createConsistencyTransfersRouter } from "./transfers/transfers.routes.j
 export interface CreateAppOptions {
   // Assessment 02 — Financial REST APIs & AI orchestration
   config?: AppConfig;
+  pool?: pg.Pool;
   repository?: FinCoreRepository;
   llmProvider?: LlmProvider;
 
@@ -86,10 +89,7 @@ export function createApp(options: CreateAppOptions = {}) {
     options.llmProvider ?? createConfiguredLlmProvider(config.ai);
   const aiOrchestrator = new AiOrchestrator(repo, config.ai, llmProvider);
 
-  const jwtSecret =
-    options.jwtSecret ||
-    process.env.JWT_ACCESS_SECRET ||
-    "dev_only_local_jwt_secret_change_me_min_32_chars";
+  const jwtSecret = options.jwtSecret || config.jwtAccessSecret;
   const store = options.store ?? new AuthStore(true);
   const auditLog = options.auditLog ?? new ImmutableAuditLog();
   const approvalQueue = options.approvalQueue ?? new AiApprovalQueue();
@@ -101,10 +101,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const payments = options.payments ?? new MockPaymentProviderAdapter();
   const notifications = options.notifications ?? new MockNotificationAdapter();
   const webhookStore = options.webhookStore ?? new WebhookEventStore();
-  const webhookSecret =
-    options.webhookSecret ||
-    process.env.PAYMENT_WEBHOOK_SECRET ||
-    "change_me_webhook_secret_placeholder";
+  const webhookSecret = options.webhookSecret || config.paymentWebhookSecret;
   const mcpRegistry = new FinCoreMcpToolRegistry(payments, notifications);
 
   const metrics = options.metrics ?? new MetricsRegistry();
@@ -172,7 +169,45 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   });
 
-  app.get("/metrics", (_req: Request, res: Response) => {
+  app.get("/ready", async (_req: Request, res: Response) => {
+    const dbConfigured = Boolean(options.pool);
+    const dbOk = options.pool ? await isDatabaseReachable(options.pool) : true;
+    const status = dbOk ? 200 : 503;
+
+    res.status(status).json({
+      status: dbOk ? "ready" : "not_ready",
+      service: "fincore-api",
+      checks: {
+        database: dbConfigured ? (dbOk ? "ok" : "unreachable") : "not_configured",
+      },
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get("/metrics", (req: Request, res: Response) => {
+    if (config.metricsToken) {
+      const authHeader = req.header("authorization") ?? "";
+      const provided = authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7).trim()
+        : "";
+      const expectedBuf = Buffer.from(config.metricsToken);
+      const providedBuf = Buffer.from(provided);
+      const authorized =
+        expectedBuf.length === providedBuf.length &&
+        timingSafeEqual(expectedBuf, providedBuf);
+
+      if (!authorized) {
+        res.status(401).json({
+          error: {
+            code: "UNAUTHORIZED",
+            message: "Valid bearer token required to access /metrics.",
+            correlationId: res.locals.correlationId,
+          },
+        });
+        return;
+      }
+    }
+
     res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
     res.status(200).send(metrics.toPrometheusText());
   });

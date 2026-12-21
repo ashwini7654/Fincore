@@ -1,10 +1,12 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
+import { createPool } from "./db/pool.js";
 import { log } from "./lib/logger.js";
 
 const config = loadConfig();
-const app = createApp({ config });
+const pool = createPool(config.databaseUrl);
+const app = createApp({ config, pool });
 
 const server = app.listen(config.port, () => {
   log("info", `FinCore API listening on http://localhost:${config.port}`, {
@@ -14,9 +16,30 @@ const server = app.listen(config.port, () => {
   });
 });
 
+let isShuttingDown = false;
+
 function shutdown(signal: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
   log("info", `Received ${signal}, shutting down gracefully...`);
-  server.close((err) => {
+
+  const forceTimer = setTimeout(() => {
+    log("error", "Graceful shutdown timed out, forcing exit.");
+    process.exit(1);
+  }, 10_000);
+  forceTimer.unref();
+
+  server.close(async (err) => {
+    try {
+      await pool.end();
+    } catch (poolErr) {
+      log("error", "Error closing database pool during shutdown", {
+        errorMessage: poolErr instanceof Error ? poolErr.message : String(poolErr),
+      });
+    }
+
+    clearTimeout(forceTimer);
     if (err) {
       log("error", "Error during graceful shutdown", {
         errorMessage: err.message,
