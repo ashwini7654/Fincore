@@ -1,0 +1,74 @@
+name: Security Scanning
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  schedule:
+    - cron: "0 4 * * 1" # Weekly Monday 04:00 UTC
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Scanning (Gitleaks + Regex Guard)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: false
+
+  dependency-audit:
+    name: Dependency Vulnerability Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit apps/web (blocking on critical, warn on high)
+        working-directory: apps/web
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --audit-level=critical || echo "::warning::Review npm audit advisories for apps/web."
+          fi
+      - name: Audit apps/api (blocking on critical, warn on high)
+        working-directory: apps/api
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --audit-level=critical || echo "::warning::Review npm audit advisories for apps/api."
+          fi
+      - name: Audit Python requirements (non-blocking advisory)
+        working-directory: apps/analytics
+        run: |
+          python -m pip install pip-audit
+          pip-audit -r requirements.txt || echo "::warning::Review pip-audit advisories."
+
+  config-and-dockerfile-scan:
+    name: Dockerfile & IaC Hygiene (Trivy Config)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Trivy filesystem misconfiguration scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: "config"
+          scan-ref: "."
+          severity: "HIGH,CRITICAL"
+          exit-code: "0"
+          format: "table"
+

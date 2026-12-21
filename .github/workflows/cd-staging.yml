@@ -1,0 +1,67 @@
+name: CD Staging (Dry-Run & Artifact Build)
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: "Target simulated environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production-dry-run
+
+permissions:
+  contents: read
+
+jobs:
+  build-artifacts:
+    name: Build & Tag Versioned Artifacts
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set release metadata
+        id: meta
+        run: |
+          SHORT_SHA="${GITHUB_SHA::8}"
+          echo "tag=fincore-${SHORT_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "env_name=${{ github.event.inputs.target_env || 'staging' }}" >> "${GITHUB_OUTPUT}"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build images (dry-run, no live registry push)
+        run: |
+          echo "Dry-run artifact build for tag=${{ steps.meta.outputs.tag }} env=${{ steps.meta.outputs.env_name }}"
+          for svc in web api analytics; do
+            if [ -f "apps/${svc}/Dockerfile" ]; then
+              docker build -t "ghcr.io/fincore/${svc}:${{ steps.meta.outputs.tag }}" "apps/${svc}"
+            else
+              echo "Skipping apps/${svc} (Dockerfile not on this branch yet)."
+            fi
+          done
+
+      - name: Write deployment manifest summary
+        run: |
+          cat <<EOF > release-manifest.json
+          {
+            "tag": "${{ steps.meta.outputs.tag }}",
+            "commit": "${GITHUB_SHA}",
+            "environment": "${{ steps.meta.outputs.env_name }}",
+            "deployed": false,
+            "mode": "dry-run"
+          }
+          EOF
+
+      - name: Upload release manifest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest-${{ steps.meta.outputs.tag }}
+          path: release-manifest.json
+          retention-days: 14
+
