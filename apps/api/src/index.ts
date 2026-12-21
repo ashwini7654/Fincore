@@ -3,10 +3,12 @@ import { createApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createPool } from "./db/pool.js";
 import { log } from "./lib/logger.js";
+import { PostgresFinCoreRepository } from "./repositories/postgres.repository.js";
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
-const app = createApp({ config, pool });
+const repository = new PostgresFinCoreRepository(pool);
+const app = createApp({ config, pool, repository });
 
 const server = app.listen(config.port, () => {
   log("info", `FinCore API listening on http://localhost:${config.port}`, {
