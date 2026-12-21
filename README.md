@@ -99,19 +99,19 @@ uvicorn app.main:app --reload --port 8000
 ## Assessment Progress
 
 - [x] **Step 0** — Initial monorepo scaffold
-- [ ] Assessment 01 — Financial customer frontend
+- [x] Assessment 01 — Financial customer frontend (`docs/assessments/assessment-01.md`)
 - [x] Assessment 02 — Financial REST APIs (`docs/assessments/assessment-02.md`)
-- [ ] Assessment 03 — Double-entry ledger database
+- [x] Assessment 03 — Double-entry ledger database (`docs/assessments/assessment-03.md`)
 - [x] Assessment 04 — Financial identity and authorization (`docs/assessments/assessment-04.md`)
-- [ ] Assessment 05 — Python financial calculations
+- [x] Assessment 05 — Python financial calculations (`docs/assessments/assessment-05.md`)
 - [x] Assessment 06 — FastAPI risk analytics (`docs/assessments/assessment-06.md`)
-- [ ] Assessment 07 — Transfer consistency engine
+- [x] Assessment 07 — Transfer consistency engine (`docs/assessments/assessment-07.md`)
 - [x] Assessment 08 — Payment and notification integrations (`docs/assessments/assessment-08.md`)
-- [ ] Assessment 09 — Containerized financial stack
+- [x] Assessment 09 — Containerized financial stack (`docs/assessments/assessment-09.md`)
 - [x] Assessment 10 — Git and change governance (`docs/assessments/assessment-10.md`)
-- [ ] Assessment 11 — Secure financial CI/CD
+- [x] Assessment 11 — Secure financial CI/CD (`docs/assessments/assessment-11.md`)
 - [x] Assessment 12 — Ledger and payment testing (`docs/assessments/assessment-12.md`)
-- [ ] Assessment 13 — Financial API contracts
+- [x] Assessment 13 — Financial API contracts (`docs/assessments/assessment-13.md`)
 - [x] Assessment 14 — Secure deployment and recovery (`docs/assessments/assessment-14.md`)
-- [ ] Assessment 15 — Financial incident simulation
+- [x] Assessment 15 — Financial incident simulation (`docs/assessments/assessment-15.md`)
 
