@@ -89,16 +89,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {renderNavLinks()}
-
-          <div className="mt-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">
-            <p className="font-semibold text-slate-800">Client Preview Mode</p>
-            <p className="mt-1 leading-relaxed">
-              Validation and role switching run locally here for Assessment 01.
-              Server enforcement moves to{" "}
-              <code className="rounded bg-slate-200 px-1">apps/api</code> in
-              Assessments 02 &amp; 04.
-            </p>
-          </div>
         </aside>
 
         {/* Mobile Drawer */}
