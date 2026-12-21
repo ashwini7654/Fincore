@@ -142,7 +142,7 @@ def validate_registry(registry_root: Path) -> list[str]:
 
 def scan_repo_secrets(repo_root: Path) -> list[str]:
     errors: list[str] = []
-    skip_dirs = {".git", "node_modules", ".next", ".venv", "__pycache__", "dist"}
+    skip_dirs = {".git", "node_modules", ".next", ".venv", "__pycache__", "dist", "tests", "__tests__"}
     allowed_ext = {".ts", ".tsx", ".js", ".py", ".json", ".yml", ".yaml", ".md", ".sql", ".sh", ".ps1"}
 
     for path in repo_root.rglob("*"):

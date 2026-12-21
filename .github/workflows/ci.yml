@@ -39,6 +39,22 @@ jobs:
   api:
     name: API (Express + TypeScript)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: fincore
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: fincore_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fincore -d fincore_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://fincore:ci_test_password@127.0.0.1:5432/fincore_db
     defaults:
       run:
         working-directory: apps/api
