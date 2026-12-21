@@ -107,7 +107,7 @@ uvicorn app.main:app --reload --port 8000
 - [ ] Assessment 06 — FastAPI risk analytics
 - [ ] Assessment 07 — Transfer consistency engine
 - [ ] Assessment 08 — Payment and notification integrations
-- [ ] Assessment 09 — Containerized financial stack
+- [x] Assessment 09 — Containerized financial stack (`docs/assessments/assessment-09.md`)
 - [ ] Assessment 10 — Git and change governance
 - [ ] Assessment 11 — Secure financial CI/CD
 - [ ] Assessment 12 — Ledger and payment testing
