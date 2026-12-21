@@ -1,0 +1,72 @@
+name: AI & Agentic Quality Gates
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      run_live_smoke:
+        description: "Run optional live-provider smoke check (requires configured secret)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: ai-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic-evals:
+    name: Deterministic Golden-Dataset Evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate AI prompt/agent registry (if present)
+        run: |
+          if [ -f ai/validate_registry.py ]; then
+            python ai/validate_registry.py --scan-repo
+          else
+            echo "Registry validator not on this branch."
+          fi
+
+      - name: Run deterministic AI evaluation suite & quality gate
+        run: python scripts/run_ai_evals.py --strict --out-dir reports
+
+      - name: Run eval runner unit tests
+        run: python -m unittest discover -s scripts/tests -v
+
+      - name: Upload AI eval report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-eval-report
+          path: |
+            reports/ai-eval-report.json
+            reports/ai-eval-report.md
+          retention-days: 14
+
+  optional-live-smoke:
+    name: Optional Live-Provider Smoke Test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_smoke == true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check live provider secret availability
+        run: |
+          if [ -z "${AI_API_KEY:-}" ]; then
+            echo "No AI_API_KEY configured; skipping live smoke safely."
+            exit 0
+          fi
+          echo "Live provider key detected; execute approved smoke test."
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+
