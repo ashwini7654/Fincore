@@ -101,7 +101,7 @@ uvicorn app.main:app --reload --port 8000
 - [x] **Step 0** — Initial monorepo scaffold
 - [ ] Assessment 01 — Financial customer frontend
 - [ ] Assessment 02 — Financial REST APIs
-- [ ] Assessment 03 — Double-entry ledger database
+- [x] Assessment 03 — Double-entry ledger database (`docs/assessments/assessment-03.md`)
 - [ ] Assessment 04 — Financial identity and authorization
 - [ ] Assessment 05 — Python financial calculations
 - [ ] Assessment 06 — FastAPI risk analytics
