@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0.0",
+  "owner": "fincore-platform",
+  "rate_limit_per_minute": 20,
+  "tools": [
+    {
+      "name": "get_wallet_balance",
+      "readOnly": true,
+      "requiresHumanConfirmation": false,
+      "allowedRoles": ["customer", "support_agent", "ops_analyst", "finance_admin", "platform_admin"],
+      "inputSchema": {
+        "type": "object",
+        "required": ["walletId"],
+        "properties": { "walletId": { "type": "string", "minLength": 1 } },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["walletId", "currency", "simulatedBalance"],
+        "properties": {
+          "walletId": { "type": "string" },
+          "currency": { "type": "string", "enum": ["USD", "EUR", "GBP"] },
+          "simulatedBalance": { "type": "string" }
+        }
+      },
+      "errorCodes": ["TOOL_INPUT_INVALID", "FORBIDDEN", "RATE_LIMITED"]
+    },
+    {
+      "name": "list_recent_transactions",
+      "readOnly": true,
+      "requiresHumanConfirmation": false,
+      "allowedRoles": ["customer", "support_agent", "ops_analyst", "finance_admin", "platform_admin"],
+      "inputSchema": {
+        "type": "object",
+        "required": ["walletId"],
+        "properties": {
+          "walletId": { "type": "string" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["walletId", "items"],
+        "properties": { "walletId": { "type": "string" }, "items": { "type": "array" } }
+      },
+      "errorCodes": ["TOOL_INPUT_INVALID", "FORBIDDEN", "RATE_LIMITED"]
+    },
+    {
+      "name": "get_payment_status",
+      "readOnly": true,
+      "requiresHumanConfirmation": false,
+      "allowedRoles": ["ops_analyst", "finance_admin", "platform_admin"],
+      "inputSchema": {
+        "type": "object",
+        "required": ["providerPaymentId"],
+        "properties": { "providerPaymentId": { "type": "string" } }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["providerPaymentId", "status", "amountCents", "currency"],
+        "properties": {
+          "providerPaymentId": { "type": "string" },
+          "status": { "type": "string" },
+          "amountCents": { "type": "integer" },
+          "currency": { "type": "string" }
+        }
+      },
+      "errorCodes": ["TOOL_INPUT_INVALID", "FORBIDDEN", "PAYMENT_NOT_FOUND"]
+    },
+    {
+      "name": "draft_dispute_note",
+      "readOnly": true,
+      "requiresHumanConfirmation": false,
+      "allowedRoles": ["customer", "support_agent", "ops_analyst", "finance_admin", "platform_admin"],
+      "inputSchema": {
+        "type": "object",
+        "required": ["referenceId", "reason"],
+        "properties": {
+          "referenceId": { "type": "string" },
+          "reason": { "type": "string", "minLength": 3 }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["draftId", "summary", "isBindingDecision"],
+        "properties": {
+          "draftId": { "type": "string" },
+          "summary": { "type": "string" },
+          "isBindingDecision": { "type": "boolean", "const": false }
+        }
+      },
+      "errorCodes": ["TOOL_INPUT_INVALID", "FORBIDDEN"]
+    },
+    {
+      "name": "send_notification_draft",
+      "readOnly": false,
+      "requiresHumanConfirmation": true,
+      "allowedRoles": ["ops_analyst", "finance_admin", "platform_admin"],
+      "inputSchema": {
+        "type": "object",
+        "required": ["channel", "recipient", "templateId", "subject", "body"],
+        "properties": {
+          "channel": { "type": "string", "enum": ["email", "sms", "in_app"] },
+          "recipient": { "type": "string" },
+          "templateId": { "type": "string" },
+          "subject": { "type": "string" },
+          "body": { "type": "string" }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["notificationId", "status", "recipientMasked"],
+        "properties": {
+          "notificationId": { "type": "string" },
+          "status": { "type": "string", "enum": ["queued", "delivered", "failed"] },
+          "recipientMasked": { "type": "string" }
+        }
+      },
+      "errorCodes": ["TOOL_INPUT_INVALID", "FORBIDDEN", "HUMAN_CONFIRMATION_REQUIRED", "RATE_LIMITED"]
+    }
+  ]
+}
+

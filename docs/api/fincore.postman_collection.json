@@ -1,0 +1,51 @@
+{
+  "info": {
+    "name": "FinCore Simulated API v1",
+    "description": "Synthetic local collection for FinCore Core API, Analytics, and AI/MCP endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "apiBaseUrl", "value": "http://localhost:4000" },
+    { "key": "analyticsBaseUrl", "value": "http://localhost:8000" },
+    { "key": "accessToken", "value": "replace_with_local_jwt" }
+  ],
+  "item": [
+    {
+      "name": "Core API Health",
+      "request": { "method": "GET", "url": "{{apiBaseUrl}}/health" }
+    },
+    {
+      "name": "Analytics Health",
+      "request": { "method": "GET", "url": "{{analyticsBaseUrl}}/health" }
+    },
+    {
+      "name": "List Simulated Wallets",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{apiBaseUrl}}/api/v1/wallets?currency=USD&page=1&limit=10"
+      }
+    },
+    {
+      "name": "Create Idempotent Transfer",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Idempotency-Key", "value": "demo-idem-001" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceWalletId\": \"wal_usd_01\",\n  \"beneficiaryId\": \"ben_01\",\n  \"amount\": \"125.5000\",\n  \"currency\": \"USD\",\n  \"description\": \"Synthetic invoice settlement\"\n}"
+        },
+        "url": "{{apiBaseUrl}}/api/v1/transfers"
+      }
+    },
+    {
+      "name": "List MCP Allowlisted Tools",
+      "request": { "method": "GET", "url": "{{apiBaseUrl}}/api/v1/mcp/tools" }
+    }
+  ]
+}
+

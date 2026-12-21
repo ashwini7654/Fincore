@@ -1,0 +1,473 @@
+openapi: 3.1.0
+info:
+  title: FinCore Core Financial & AI API
+  version: 1.0.0
+  description: |
+    Simulated Digital Wallet, Double-Entry Ledger, Payment Processing, and AI/Agent API.
+    **Synthetic data only.** No real funds or banking credentials are used.
+    Monetary amounts in decimal form use string representation (`^\d+\.\d{2,4}$`) to avoid floating-point drift.
+  license:
+    name: Educational Assessment
+servers:
+  - url: http://localhost:4000
+    description: Local Core API (Express + TypeScript)
+  - url: http://localhost:8000
+    description: Local Analytics & AI Service (FastAPI)
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Accounts & Wallets
+  - name: Transfers & Ledger
+  - name: Payments & Refunds
+  - name: Disputes & Statements
+  - name: Webhooks
+  - name: AI & Agents
+  - name: MCP Tools
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived HS256 JWT access token with `mfaVerified` and `reauthAt` claims.
+    webhookHmac:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 hex digest over `${X-Webhook-Timestamp}.${rawBody}`.
+
+  parameters:
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 6
+        maxLength: 64
+      description: Echoed on every response for end-to-end tracing.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 6
+        maxLength: 100
+      description: Ensures retries never double-debit or duplicate financial writes.
+    PageParam:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    LimitParam:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  schemas:
+    DecimalMoney:
+      type: string
+      pattern: "^\\d+\\.\\d{2,4}$"
+      examples: ["125.5000", "12450.75"]
+      description: Exact decimal string (never binary float).
+
+    Currency:
+      type: string
+      enum: [USD, EUR, GBP]
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code: { type: string, examples: ["VALIDATION_ERROR"] }
+            message: { type: string }
+            details: { type: array, items: { type: object } }
+            correlationId: { type: string }
+
+    Wallet:
+      type: object
+      required: [id, name, currency, balance, status, isSimulated]
+      properties:
+        id: { type: string, examples: ["wal_usd_01"] }
+        name: { type: string, examples: ["Primary Operating Wallet"] }
+        currency: { $ref: "#/components/schemas/Currency" }
+        balance: { $ref: "#/components/schemas/DecimalMoney" }
+        status: { type: string, enum: [active, frozen] }
+        isSimulated: { type: boolean, const: true }
+
+    TransferRequest:
+      type: object
+      required: [sourceWalletId, beneficiaryId, amount, currency, description]
+      properties:
+        sourceWalletId: { type: string, examples: ["wal_usd_01"] }
+        beneficiaryId: { type: string, examples: ["ben_01"] }
+        amount: { $ref: "#/components/schemas/DecimalMoney" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        description: { type: string, minLength: 3, maxLength: 160 }
+
+    AiAssistRequest:
+      type: object
+      required: [promptId, question]
+      properties:
+        promptId:
+          type: string
+          enum:
+            - fincore.transaction-summary
+            - fincore.dispute-triage
+            - fincore.transfer-explainer
+        question: { type: string, minLength: 3, maxLength: 600 }
+        walletId: { type: string }
+
+    McpToolCallRequest:
+      type: object
+      required: [toolName, args]
+      properties:
+        toolName: { type: string, examples: ["get_wallet_balance"] }
+        args: { type: object }
+        humanConfirmed: { type: boolean, default: false }
+
+  responses:
+    BadRequest:
+      description: Validation or malformed JSON error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked credentials
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Forbidden:
+      description: RBAC or tenant isolation denied
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Conflict:
+      description: State conflict or idempotency payload mismatch
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Unprocessable:
+      description: Business rule violation (e.g., insufficient funds)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    RateLimited:
+      description: Sliding-window rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    InternalError:
+      description: Safe internal error (no stack traces)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Service liveness check
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Service is healthy
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /ready:
+    get:
+      tags: [Health]
+      summary: Service readiness probe (Analytics/AI runtime)
+      responses:
+        "200":
+          description: Service is ready
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register synthetic customer account
+      responses:
+        "201": { description: Customer created (password hashed with scrypt) }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Verify credentials and issue simulated MFA challenge
+      responses:
+        "200": { description: MFA challenge issued }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/auth/mfa/verify:
+    post:
+      tags: [Auth]
+      summary: Verify single-use 6-digit MFA code
+      responses:
+        "200": { description: Access JWT + rotating refresh token issued }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token (replay revokes session)
+      responses:
+        "200": { description: New access & refresh tokens }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Revoke current session
+      responses:
+        "200": { description: Session revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/accounts:
+    get:
+      tags: [Accounts & Wallets]
+      security: [{ bearerAuth: [] }]
+      summary: List accounts (paginated)
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200": { description: Paginated accounts }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Accounts & Wallets]
+      security: [{ bearerAuth: [] }]
+      summary: Create synthetic account
+      responses:
+        "201": { description: Account created }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/v1/wallets:
+    get:
+      tags: [Accounts & Wallets]
+      security: [{ bearerAuth: [] }]
+      summary: List simulated wallets
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/LimitParam"
+        - name: currency
+          in: query
+          schema: { $ref: "#/components/schemas/Currency" }
+      responses:
+        "200":
+          description: Paginated wallets
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/beneficiaries:
+    get:
+      tags: [Accounts & Wallets]
+      security: [{ bearerAuth: [] }]
+      summary: List synthetic beneficiaries
+      responses:
+        "200": { description: Beneficiaries list }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/transfers:
+    post:
+      tags: [Transfers & Ledger]
+      security: [{ bearerAuth: [] }]
+      summary: Execute atomic double-entry transfer
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransferRequest" }
+            example:
+              sourceWalletId: wal_usd_01
+              beneficiaryId: ben_01
+              amount: "125.5000"
+              currency: USD
+              description: Synthetic invoice settlement
+      responses:
+        "200": { description: Idempotent replay returned original transfer }
+        "201": { description: Atomic double-entry transfer posted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /api/v1/payment-intents:
+    post:
+      tags: [Payments & Refunds]
+      security: [{ bearerAuth: [] }]
+      summary: Create payment intent
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201": { description: Payment intent created }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/v1/payment-intents/{id}/confirm:
+    post:
+      tags: [Payments & Refunds]
+      security: [{ bearerAuth: [] }]
+      summary: Confirm/capture payment intent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Payment succeeded }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /api/v1/refunds:
+    post:
+      tags: [Payments & Refunds]
+      security: [{ bearerAuth: [] }]
+      summary: Issue partial or full refund (capped at captured amount)
+      responses:
+        "201": { description: Refund created }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /api/v1/reversals:
+    post:
+      tags: [Transfers & Ledger]
+      security: [{ bearerAuth: [] }]
+      summary: Reverse posted transfer via opposing immutable ledger entries
+      responses:
+        "201": { description: Reversal posted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/disputes:
+    post:
+      tags: [Disputes & Statements]
+      security: [{ bearerAuth: [] }]
+      summary: Open simulated dispute
+      responses:
+        "201": { description: Dispute opened }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/v1/statements:
+    get:
+      tags: [Disputes & Statements]
+      security: [{ bearerAuth: [] }]
+      summary: List simulated monthly statements
+      responses:
+        "200": { description: Statement summaries }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/integrations/webhooks/payment:
+    post:
+      tags: [Webhooks]
+      security: [{ webhookHmac: [] }]
+      summary: Ingest HMAC-signed payment provider webhook
+      parameters:
+        - name: X-Webhook-Timestamp
+          in: header
+          required: true
+          schema: { type: string }
+        - name: X-Webhook-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Accepted or idempotent duplicate ignored }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/ai/prompts:
+    get:
+      tags: [AI & Agents]
+      summary: List versioned prompt metadata
+      responses:
+        "200": { description: Versioned prompt catalog }
+
+  /api/v1/ai/assist:
+    post:
+      tags: [AI & Agents]
+      security: [{ bearerAuth: [] }]
+      summary: Run versioned LLM orchestration with structured output & mock fallback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiAssistRequest" }
+      responses:
+        "200": { description: Structured grounded response (with usedFallback flag) }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/v1/agent/transfer-review/start:
+    post:
+      tags: [AI & Agents]
+      security: [{ bearerAuth: [] }]
+      summary: Start bounded stateful transfer review workflow
+      responses:
+        "201": { description: Completed low-risk transfer }
+        "202": { description: Paused at human approval checkpoint }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /api/v1/agent/transfer-review/{workflowId}/resume:
+    post:
+      tags: [AI & Agents]
+      security: [{ bearerAuth: [] }]
+      summary: Resume checkpointed workflow with human approval/rejection
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Updated terminal checkpoint }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/mcp/tools:
+    get:
+      tags: [MCP Tools]
+      summary: List allowlisted MCP-style FinCore tools
+      responses:
+        "200": { description: Allowlisted tool definitions }
+
+  /api/v1/mcp/call:
+    post:
+      tags: [MCP Tools]
+      security: [{ bearerAuth: [] }]
+      summary: Invoke allowlisted MCP tool (Zod input/output + RBAC + HITL gate)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/McpToolCallRequest" }
+      responses:
+        "200": { description: Tool executed }
+        "202": { description: Human confirmation required }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
